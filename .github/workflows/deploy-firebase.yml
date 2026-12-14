@@ -32,7 +32,9 @@ jobs:
         if: env.HAS_KEY == 'true'
         env:
           SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-        run: printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+        run: |
+          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          echo "배포 계정: $(node -e 'console.log(require(process.argv[1]).client_email)' "$RUNNER_TEMP/sa.json")"
       - name: 알림 기능 지우기 (새로 설치할 때만)
         if: env.HAS_KEY == 'true' && inputs.reset
         continue-on-error: true
