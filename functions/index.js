@@ -1,7 +1,6 @@
 // 초월앱 푸시 알림: Firestore에 새 활동이 생기면, 그 활동과 관련된 사람의 휴대폰으로 알림을 보낸다.
 const { onDocumentCreated, onDocumentUpdated } = require("firebase-functions/v2/firestore");
 const { setGlobalOptions } = require("firebase-functions/v2");
-const { onSchedule } = require("firebase-functions/v2/scheduler");
 const admin = require("firebase-admin");
 
 admin.initializeApp();
@@ -126,41 +125,3 @@ exports.onWorkout = onDocumentCreated("workouts/{id}", async (e) => {
   await send(all, "💪 초월 크루 바디 완성!", "이번 주 7부위 전부 점등! 득근 파티 열자! (마지막 퍼즐: " + (await nameOf(d.author)) + "님)", "#log", "crewbody-" + ws);
 });
 
-// 사우나 7일 알림: 매일 저녁 7시(한국 시간)에 확인해서, 마지막 사우나 인증(또는 같이 간 친구로 태그)에서
-// 7일·14일·21일…이 지난 사람에게만 각자 알림. 한 번도 인증 안 한 사람과 설정에서 끈 사람(members.nudgeOff)은 제외.
-const DAY = 86400000;
-const NUDGE = [
-  ["🧖 사우나 간 지 {d}일째예요", "{crew} 슬슬 땀 뺄 타이밍이에요. 오늘 저녁 어때요?"],
-  ["🔥 사우나 열정, 식고 있나요?", "마지막 인증이 {d}일 전이에요. {crew} 돌판에 물 한 바가지 부어 줄 사람!"],
-  ["🧊 냉탕이 {name}님을 기다려요", "{d}일 동안 땀 한 방울 없었어요. {crew} 이번 주엔 꼭 가요."],
-  ["♨️ {name}님, 초월할 시간이에요", "사우나 안 간 지 {d}일. {crew} 카톡으로 크루 모아 볼까요?"]
-];
-exports.saunaNudge = onSchedule({ schedule: "0 19 * * *", timeZone: "Asia/Seoul" }, async () => {
-  const now = Date.now();
-  const last = {}; // uid → 마지막 사우나 시각
-  const mark = (uid, ts) => { if (uid && ts && (!last[uid] || ts > last[uid])) last[uid] = ts; };
-  const take = (d) => { mark(d.author, d.ts); (d.with || []).forEach((u) => mark(u, d.ts)); };
-  (await db.collection("sauna").get()).forEach((x) => take(x.data()));
-  (await db.collection("posts").where("sauna", "!=", null).get()).forEach((x) => { const d = x.data(); take({ author: d.author, ts: d.ts, with: (d.sauna && d.sauna.with) || [] }); });
-  const members = (await db.collection("members").get()).docs;
-  // 이번 주(월요일부터) 다녀온 크루 수: 알림 문구에 사용
-  const ws = weekStartKST(now);
-  const wentThisWeek = members.filter((m) => last[m.id] && last[m.id] >= ws).length;
-  const crew = wentThisWeek ? "이번 주 벌써 크루 " + wentThisWeek + "명이 다녀왔어요." : "이번 주 아직 아무도 안 갔어요.";
-  for (const m of members) {
-    const md = m.data() || {};
-    if (md.nudgeOff || !last[m.id]) continue;
-    const days = Math.floor((now - last[m.id]) / DAY);
-    if (days < 7) continue;
-    // 같은 공백 기간에는 7일마다 한 번만 (7, 14, 21일째…)
-    const step = Math.floor(days / 7);
-    const ref = db.doc("nudges/" + m.id);
-    const prev = (await ref.get()).data() || {};
-    if (prev.last === last[m.id] && prev.step >= step) continue;
-    const name = md.nick || md.authName || "친구";
-    const [t, b] = NUDGE[(step - 1) % NUDGE.length];
-    const fill = (x) => x.replace("{d}", days).replace("{name}", name).replace("{crew}", crew);
-    await send([m.id], fill(t), fill(b), "#home", "nudge");
-    await ref.set({ last: last[m.id], step, sentAt: now });
-  }
-});

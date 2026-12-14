@@ -1,0 +1,27 @@
+name: 사우나 7일 알림
+on:
+  schedule:
+    - cron: "0 10 * * *" # 매일 한국 시간 저녁 7시 (GitHub 사정으로 몇 분~수십 분 늦을 수 있음)
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "연습 실행 (알림은 보내지 않고 대상 인원만 확인)"
+        type: boolean
+        default: true
+jobs:
+  nudge:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 준비
+        run: npm install --no-audit --no-fund --no-save firebase-admin@12
+      - name: 알림 보내기
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          DRY_RUN: ${{ (github.event_name == 'workflow_dispatch' && inputs.dry_run) && '1' || '0' }}
+        run: |
+          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          SA_FILE="$RUNNER_TEMP/sa.json" node scripts/nudge.js
