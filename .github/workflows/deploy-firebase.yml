@@ -41,6 +41,12 @@ jobs:
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
         run: npx --yes firebase-tools@13 functions:delete onPost onPostUpdate onComment onDm onChat onChatUpdate onNotice --region asia-northeast3 --project chowol-13c02 --force --non-interactive
+      - name: 쓰지 않는 함수 정리 (예전 saunaNudge)
+        if: env.HAS_KEY == 'true'
+        continue-on-error: true
+        run: |
+          gcloud auth activate-service-account --key-file="$RUNNER_TEMP/sa.json" --quiet
+          gcloud functions delete saunaNudge --gen2 --region asia-northeast3 --project chowol-13c02 --quiet || true
       - name: Firebase에 배포
         if: env.HAS_KEY == 'true'
         env:
