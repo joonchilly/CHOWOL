@@ -753,6 +753,7 @@ html.sb-scrim body::before { content: ""; position: fixed; top: 0; left: 0; righ
 .stepper button { width: 38px; height: 38px; border-radius: var(--r-full); border: 1px solid var(--line); background: var(--bg); color: var(--ink); font-size: var(--t-xl); }
 .stepper output { min-width: 60px; text-align: center; color: var(--ink); }
 /* 사우나 인증: 단골·크루 태그·세트 타임라인·온도 다이얼·개운함 */
+.set-sub { display: block; color: var(--muted); font-size: var(--t-xs); margin-top: 2px; }
 .st-hint, .st-visit { color: var(--muted); font-size: var(--t-sm); }
 .st-visit { color: var(--accent); min-height: 1.2em; }
 .st-fav { margin-bottom: var(--s-1); }
@@ -2583,6 +2584,15 @@ window.__ready.then(() => { if ("Notification" in window && Notification.permiss
     $("#setNotif").replaceChildren(...NOTIF.map(([k, lb]) => { const b = h("button", { type: "button", class: "switch", role: "switch", "aria-label": lb });
       sw(b, notifOn(k)); b.addEventListener("click", () => { lsSet("chowol-notif-" + k, notifOn(k) ? "0" : "1"); fillSettings(); });
       return h("div", { class: "set-row" }, h("span", { class: "st", text: lb }), b); }));
+    // 사우나 7일 알림: 서버가 보내는 알림이라 내 멤버 정보(nudgeOff)에 저장
+    const nOn = !((S.members || {})[myId] || {}).nudgeOff;
+    const nb = h("button", { type: "button", class: "switch", role: "switch", "aria-label": "사우나 7일 알림" }); sw(nb, nOn);
+    nb.addEventListener("click", async () => {
+      const was = nb.getAttribute("aria-checked") === "true"; sw(nb, !was);
+      try { await db.collection("members").doc(myId).update({ nudgeOff: was }); }
+      catch { sw(nb, was); notice("저장하지 못했어요. 잠시 뒤 다시 해 주세요."); }
+    });
+    $("#setNotif").append(h("div", { class: "set-row" }, h("span", { class: "st" }, "사우나 7일 알림", h("small", { class: "set-sub", text: "마지막 사우나 뒤 7일마다 나에게만 알려줘요" })), nb));
     $("#setOwn").hidden = !isOwner;
   }
   function openSettings() { fillSettings(); if (isOwner) { watchInv(); renderInv(); } openPanel("setPanel"); }
